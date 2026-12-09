@@ -89,6 +89,35 @@
   //   o=<origin của app>  rid=<mã yêu cầu>  c=1 quét liên tục  t=<tiêu đề>  p=<tiền tố tên tin nhắn>
   // targetOrigin = origin app gửi lên → trình duyệt chỉ giao tin cho đúng trang đó.
   const qs = new URLSearchParams(location.search);
+
+  // ---- Tiếng Indonesia: chỉ khi app gửi lang=id; không có thì giữ nguyên tiếng Việt ----
+  const ID = qs.get('lang') === 'id' && {
+    'Quét mã vạch / QR': 'Pindai barcode / QR',
+    'Đưa mã vạch / QR vào khung': 'Arahkan barcode / QR ke dalam bingkai',
+    'Bấm nút bên dưới để bật camera, rồi đưa mã vạch / QR vào khung. Giữ máy cách mã khoảng 15–25 cm.': 'Tekan tombol di bawah untuk menyalakan kamera, lalu arahkan barcode / QR ke dalam bingkai. Jaga jarak ponsel sekitar 15–25 cm dari kode.',
+    'Bật camera': 'Nyalakan kamera', 'Hủy': 'Batal', 'Đã đọc được': 'Berhasil dibaca', 'Sao chép mã': 'Salin kode',
+    'Quét lại': 'Pindai lagi', 'Đóng trang này': 'Tutup halaman ini', 'Chưa bật camera': 'Kamera belum menyala',
+    'Đèn flash': 'Lampu flash', 'Hoàn thành': 'Selesai',
+    'Đang tải bộ đọc vạch...': 'Memuat pembaca barcode...',
+    'Không tải được bộ đọc vạch (kiểm tra mạng)': 'Gagal memuat pembaca barcode (periksa jaringan)',
+    'Đang bật camera...': 'Menyalakan kamera...', 'Trình duyệt không hỗ trợ camera': 'Browser tidak mendukung kamera',
+    'Chưa được cấp quyền camera. Hãy cho phép camera cho trang này rồi bấm lại.': 'Izin kamera belum diberikan. Izinkan kamera untuk halaman ini lalu tekan lagi.',
+    'Không bật được camera: ': 'Kamera tidak bisa dinyalakan: ', 'Đang quét...': 'Memindai...',
+    '✓ Đã nhận': '✓ Diterima', 'Mã này đã quét rồi': 'Kode ini sudah dipindai', '✗ Không nhận được': '✗ Tidak diterima',
+    'Đã nhận': 'Diterima', 'mã': 'kode', 'Đang kiểm tra...': 'Memeriksa...',
+    'Không gửi được mã về ứng dụng': 'Kode tidak bisa dikirim ke aplikasi',
+    'Đã dừng. Có thể đóng tab này.': 'Dihentikan. Tab ini boleh ditutup.', 'Đã đọc: ': 'Terbaca: ',
+    'Đã gửi mã về ứng dụng. Trang này sẽ tự đóng; nếu không, bấm "Đóng trang này" để quay lại.': 'Kode sudah dikirim ke aplikasi. Halaman ini akan tertutup sendiri; jika tidak, tekan "Tutup halaman ini" untuk kembali.',
+    'Không gửi được mã về ứng dụng (trang ứng dụng đã bị đóng hoặc không liên kết). Bấm "Sao chép mã", quay lại ứng dụng rồi dán vào ô nhập tay.': 'Kode tidak bisa dikirim ke aplikasi (halaman aplikasi sudah ditutup atau tidak terhubung). Tekan "Salin kode", kembali ke aplikasi lalu tempel di kolom input manual.',
+    'Đã hoàn thành. Quay lại ứng dụng.': 'Selesai. Kembali ke aplikasi.', 'Đã sao chép': 'Sudah disalin',
+    'Giữ vào mã để sao chép': 'Tekan lama pada kode untuk menyalin',
+    'Camera đã tắt. Bấm "Bật camera" để quét tiếp.': 'Kamera dimatikan. Tekan "Nyalakan kamera" untuk lanjut memindai.',
+  };
+  const tr = s => (ID && ID[s]) || s;
+  if (ID) {
+    document.documentElement.lang = 'id'; document.title = tr(document.title);
+    document.querySelectorAll('h2, p, button, div:not(:has(*))').forEach(el => { const s = el.textContent.trim(); if (ID[s]) el.textContent = ID[s]; });
+  }
   const APP_ORIGIN = qs.get('o') || '';
   const RID = qs.get('rid') || '';
   const CONT = qs.get('c') === '1';   // quét liên tục: gửi mã về app nhưng giữ camera mở
@@ -131,7 +160,7 @@
       } catch (e) { console.warn('BarcodeDetector lỗi, chuyển sang zxing-wasm', e); }
     }
     if (JS) { loadZxing(); return; }
-    setStatus('Đang tải bộ đọc vạch...');
+    setStatus(tr('Đang tải bộ đọc vạch...'));
     await loadZxing();
     if (!zx) throw new Error('Không tải được bộ đọc vạch (kiểm tra mạng)');
   }
@@ -209,18 +238,18 @@
 
   // ---- Camera ----
   async function startCamera() {
-    setStatus('Đang bật camera...');
+    setStatus(tr('Đang bật camera...'));
     // Phải gọi getUserMedia ngay trong lúc xử lý thao tác bấm nút (yêu cầu của iOS).
     const media = navigator.mediaDevices && navigator.mediaDevices.getUserMedia
       ? navigator.mediaDevices.getUserMedia({ audio: false, video: {
           facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } })
-      : Promise.reject(new Error('Trình duyệt không hỗ trợ camera'));
+      : Promise.reject(new Error(tr('Trình duyệt không hỗ trợ camera')));
     try {
       stream = await media;
     } catch (e) {
       const m = e && e.name === 'NotAllowedError'
-        ? 'Chưa được cấp quyền camera. Hãy cho phép camera cho trang này rồi bấm lại.'
-        : 'Không bật được camera: ' + (e && e.message || e);
+        ? tr('Chưa được cấp quyền camera. Hãy cho phép camera cho trang này rồi bấm lại.')
+        : tr('Không bật được camera: ') + (e && e.message || e);
       setStatus(m, 'err'); $('start').style.display = 'flex';
       // Trong iframe mà camera bị chặn → báo app để nó mở tab mới thay thế
       if (window.parent !== window && APP_ORIGIN) window.parent.postMessage({ type: T.error, error: String(e && e.name || e), rid: RID }, APP_ORIGIN);
@@ -241,11 +270,11 @@
     if (!$('zoomBtn').hidden) await setZoom(true);
 
     try { await initEngine(); }
-    catch (e) { setStatus(e.message, 'err'); stopCamera(); $('start').style.display = 'flex'; return; }
+    catch (e) { setStatus(tr(e.message), 'err'); stopCamera(); $('start').style.display = 'flex'; return; }
 
     lastText = ''; lastCount = 0; running = true;
     guide.classList.remove('hit');
-    setStatus('Đang quét... (' + engineName() + ')');
+    setStatus(tr('Đang quét...') + ' (' + engineName() + ')');
     timer = setInterval(tick, SCAN_INTERVAL_MS);
   }
 
@@ -287,10 +316,10 @@
     if (!quiet && cls !== 'wait' && nowB - lastBuzz > 1200 && navigator.vibrate) { lastBuzz = nowB; navigator.vibrate(cls === 'ok' ? 80 : [80, 60, 80]); }
   }
   function showResult(text, r, quiet) {
-    if (r.ok) showBanner('ok', '✓ Đã nhận', text + (r.msg ? ' · ' + r.msg : ''), 0, quiet);
-    else if (r.dup) showBanner('dup', 'Mã này đã quét rồi', text, 0, quiet);
-    else showBanner('err', '✗ Không nhận được', text + ' · ' + r.msg, 3000, quiet);
-    setStatus('Đã nhận ' + added + ' mã', 'ok');
+    if (r.ok) showBanner('ok', tr('✓ Đã nhận'), text + (r.msg ? ' · ' + r.msg : ''), 0, quiet);
+    else if (r.dup) showBanner('dup', tr('Mã này đã quét rồi'), text, 0, quiet);
+    else showBanner('err', tr('✗ Không nhận được'), text + ' · ' + r.msg, 3000, quiet);
+    setStatus(tr('Đã nhận') + ' ' + added + ' ' + tr('mã'), 'ok');
   }
   function onFoundCont(text) {
     const now = Date.now(), seen = sentAt[text];
@@ -303,8 +332,8 @@
       return;
     }
     guide.classList.add('hit'); setTimeout(() => guide.classList.remove('hit'), 600);
-    try { toApp().postMessage({ type: T.scan, code: text, rid: RID }, APP_ORIGIN); showBanner('wait', 'Đang kiểm tra...', text, 4000); }
-    catch (e) { showBanner('err', 'Không gửi được mã về ứng dụng', text, 3000); }
+    try { toApp().postMessage({ type: T.scan, code: text, rid: RID }, APP_ORIGIN); showBanner('wait', tr('Đang kiểm tra...'), text, 4000); }
+    catch (e) { showBanner('err', tr('Không gửi được mã về ứng dụng'), text, 3000); }
   }
   // App báo kết quả từng mã (ack) hoặc báo đã đóng hàng đợi (stop)
   window.addEventListener('message', e => {
@@ -315,7 +344,7 @@
       if (d.ok) added++;
       showResult(d.code, results[d.code]);
     }
-    else if (isStop(d.type)) { stopCamera(); try { window.close(); } catch (_) {} setStatus('Đã dừng. Có thể đóng tab này.'); }
+    else if (isStop(d.type)) { stopCamera(); try { window.close(); } catch (_) {} setStatus(tr('Đã dừng. Có thể đóng tab này.')); }
   });
 
   function onFound(text) {
@@ -324,7 +353,7 @@
     guide.classList.add('hit');
     if (navigator.vibrate) navigator.vibrate(60);
     stopCamera();
-    setStatus('Đã đọc: ' + text, 'ok');
+    setStatus(tr('Đã đọc: ') + text, 'ok');
 
     let sent = false;
     const target = toApp();
@@ -334,8 +363,8 @@
     }
     $('doneCode').textContent = text;
     $('doneMsg').textContent = sent
-      ? 'Đã gửi mã về ứng dụng. Trang này sẽ tự đóng; nếu không, bấm "Đóng trang này" để quay lại.'
-      : 'Không gửi được mã về ứng dụng (trang ứng dụng đã bị đóng hoặc không liên kết). Bấm "Sao chép mã", quay lại ứng dụng rồi dán vào ô nhập tay.\n[chẩn đoán] opener: '
+      ? tr('Đã gửi mã về ứng dụng. Trang này sẽ tự đóng; nếu không, bấm "Đóng trang này" để quay lại.')
+      : tr('Không gửi được mã về ứng dụng (trang ứng dụng đã bị đóng hoặc không liên kết). Bấm "Sao chép mã", quay lại ứng dụng rồi dán vào ô nhập tay.') + '\n[diag] opener: '
         + (toApp() ? 'có' : 'KHÔNG') + ' · o=: ' + (APP_ORIGIN ? 'có' : 'KHÔNG') + ' · rid=: ' + (RID ? 'có' : 'KHÔNG');
     // Gửi được thì đóng tab ngay, không hiện màn hình kết quả. Màn hình đó chỉ hiện khi không gửi được
     // (để sao chép mã) hoặc khi trình duyệt không cho tự đóng tab.
@@ -351,21 +380,21 @@
   $('cancelBtn').onclick = $('stopBtn').onclick = $('closeBtn').onclick = () => {
     stopCamera();
     try { window.close(); } catch (_) {}
-    setStatus('Đã hoàn thành. Quay lại ứng dụng.');
+    setStatus(tr('Đã hoàn thành. Quay lại ứng dụng.'));
   };
   $('againBtn').onclick = () => { $('done').classList.remove('show'); startCamera(); };
   $('copyBtn').onclick = async () => {
     const t = $('doneCode').textContent;
-    try { await navigator.clipboard.writeText(t); $('copyBtn').textContent = 'Đã sao chép'; }
+    try { await navigator.clipboard.writeText(t); $('copyBtn').textContent = tr('Đã sao chép'); }
     catch (_) {
       const r = document.createRange(); r.selectNodeContents($('doneCode'));
       const s = getSelection(); s.removeAllRanges(); s.addRange(r);
-      $('copyBtn').textContent = 'Giữ vào mã để sao chép';
+      $('copyBtn').textContent = tr('Giữ vào mã để sao chép');
     }
   };
   $('torchBtn').onclick = toggleTorch;
   $('zoomBtn').onclick = () => setZoom(!zoomed);
-  document.addEventListener('visibilitychange', () => { if (document.hidden && stream) { stopCamera(); setStatus('Camera đã tắt. Bấm "Bật camera" để quét tiếp.'); $('start').style.display = 'flex'; } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && stream) { stopCamera(); setStatus(tr('Camera đã tắt. Bấm "Bật camera" để quét tiếp.')); $('start').style.display = 'flex'; } });
 })();
 </script>
 </body>
